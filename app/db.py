@@ -14,7 +14,12 @@ _client: MongoClient | None = None
 def get_client() -> MongoClient:
     global _client
     if _client is None:
-        _client = MongoClient(get_settings().mongo_url, serverSelectionTimeoutMS=4000)
+        _client = MongoClient(
+            get_settings().mongo_url,
+            serverSelectionTimeoutMS=4000,
+            maxPoolSize=10,
+            maxIdleTimeMS=45000,
+        )
     return _client
 
 

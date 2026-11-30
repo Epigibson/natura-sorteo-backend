@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -128,15 +129,19 @@ async def _auto_close_loop():
         await asyncio.sleep(1800)
 
 
+_IS_VERCEL = bool(os.environ.get("VERCEL"))
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     try:
         _ensure_setup(get_db())
     except Exception as exc:
         print(f"[startup] MongoDB no disponible, se reintentará: {exc}")
-    task = asyncio.create_task(_auto_close_loop())
+    task = None if _IS_VERCEL else asyncio.create_task(_auto_close_loop())
     yield
-    task.cancel()
+    if task is not None:
+        task.cancel()
 
 
 def create_app() -> FastAPI:
@@ -169,7 +174,7 @@ def create_app() -> FastAPI:
             size = 0
         if size > limit:
             return JSONResponse({"detail": "Petición demasiado grande"}, status_code=413)
-        if request.url.path.startswith("/api/v1/public/"):
+        if request.url.path.startswith("/api/v1/public/") or (_IS_VERCEL and request.url.path.startswith("/api/v1/raffles")):
             await asyncio.to_thread(maybe_maintenance)
         response = await call_next(request)
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
